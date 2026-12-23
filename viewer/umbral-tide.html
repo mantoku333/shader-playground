@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umbral Tide · 光の潮汐</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f1f1f5;--muted:#a3a9b8;--hair:#2d2f3b;--accent:#ffcc95}
+body{margin:0;background:#090a0e;color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{width:min(1540px,94%);margin:0 auto;padding:clamp(16px,4vh,48px) 0}
+header,.bar,.row,.buttons,footer,button,.brand{display:flex;align-items:center;gap:12px}
+header,footer,.row,.bar{justify-content:space-between}
+h1{font:normal clamp(25px,2.7vw,43px)/1 Georgia,serif;letter-spacing:-.04em;margin:0}
+i{color:var(--accent)}header{margin-bottom:22px}header svg{color:var(--accent)}
+.mono,output,select{font:12px ui-monospace,Consolas,monospace;letter-spacing:.035em}
+.muted,footer,footer a,.mono{color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:26px}
+.screen{display:flex;flex-direction:column;min-width:0;position:relative}
+canvas{position:absolute;width:100%;height:100%;top:0;left:0;cursor:crosshair;touch-action:none;display:block}
+.view{position:relative;overflow:hidden;aspect-ratio:16/9;flex:1 0 auto;min-height:365px;background:#020309;border-radius:9px}
+.view:fullscreen{border-radius:0;width:100vw;height:100vh}
+button,select{border:1px solid #353741;background:#17181f;border-radius:6px;color:#eee;padding:9px 13px;justify-content:center;cursor:pointer;font:inherit;white-space:nowrap}
+button:hover,select:hover{border-color:#858795;background:#24252e}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.plain{background:transparent;border:0;color:#c5c8d1;padding:6px 7px}
+.bar{padding:12px 0 0;flex-wrap:wrap;gap:6px}
+.bar button,.bar select{font-size:13px;padding:6px 9px}
+aside{display:flex;flex-direction:column;padding-top:4px}
+aside>.row{margin:0 0 12px}
+.palette{display:flex;gap:8px;padding:0 0 20px;border-bottom:1px solid var(--hair)}
+.palette button{flex:1;padding:5px;gap:4px;font-size:12px;border-radius:7px;flex-direction:column;color:#bfc2cb}
+.palette b{display:block;background:linear-gradient(120deg,var(--l),#11121f 50%,var(--r));height:22px;width:100%;border-radius:3px}
+.palette button[aria-pressed=true]{border-color:var(--accent);color:white}
+.params{display:grid;gap:17px;padding:20px 0 24px}
+label{display:grid;gap:9px;grid-template-columns:1fr auto;font-size:13px;color:#d6d7df;cursor:pointer}
+output{color:var(--accent);align-self:center}
+input{grid-column:1/-1;cursor:pointer;width:100%;margin:0;height:6px;accent-color:var(--accent)}
+.action{margin-top:auto;display:flex;gap:8px}
+.action button{flex:1;font-size:13px}
+#copy{background:#f4e7d7;color:#131318;font-weight:600}
+#copy:hover{background:#fff}
+dialog{width:min(860px,94vw);background:#12141b;border:1px solid #414355;border-radius:10px;padding:18px}
+dialog::backdrop{background:#000b}textarea{width:100%;height:65vh;margin-top:12px;padding:14px;white-space:pre;background:#090b11;color:#d9e3f8;border:1px solid var(--hair);font:14px/1.6 Consolas,monospace}
+.error{white-space:pre-wrap;position:absolute;left:16px;right:16px;bottom:10px;color:#ffbf9b;pointer-events:none}
+footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--hair);font-size:12px;flex-wrap:wrap;gap:8px}a{text-underline-offset:3px}a:hover{color:var(--ink)}
+@media(max-width:935px){.grid{grid-template-columns:1fr;gap:15px}.view{min-height:0;aspect-ratio:16/9}.params{grid-template-columns:1fr 1fr;column-gap:24px}.palette button{flex-direction:row;gap:10px}.palette b{max-width:48px}.palette{padding-bottom:12px}.params{padding-top:14px}header{margin-bottom:15px}}
+@media(max-width:580px){.brand .mono,.hint{display:none}.view{aspect-ratio:4/3}.palette button{flex-direction:column}.palette b{max-width:100%}.params{column-gap:18px}main{width:92%}header .mono{font-size:10px}.buttons{gap:6px}}
+</style>
+<main>
+<header>
+<div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 20C-1 1 28 -6 30 13C31 24 16 25 16 17M34 16C37 35 8 42 6 23C5 12 20 11 20 19"/></svg>
+<h1>Umbral <i>Tide</i></h1><span class="mono">/　光の潮汐</span></div>
+<span class="mono" id="info">GLSL　·　WEBGL 2</span>
+</header>
+<div class="grid">
+<section class="screen">
+<div class="view" id="view"><canvas width="800" height="450" aria-label="光の渦。ドラッグで中心を移動"></canvas><div class="error" role="status"></div></div>
+<div class="bar"><div class="buttons"><button id="play">一時停止</button><button id="restart" class="plain" title="時間をゼロに戻す">先頭へ</button><span id="time" class="mono">0.0 s</span></div>
+<span class="muted hint">ドラッグで視点を移動</span>
+<div class="buttons"><select aria-label="画質" id="size"><option value="0">自動</option><option value="360">軽量</option><option value="720">HD</option><option value="1080">Full HD</option></select>
+<button id="full">全画面</button></div></div>
+</section>
+<aside>
+<div class="row"><span class="mono">PRESETS</span><button class="plain" id="reset">初期値に戻す</button></div>
+<div class="palette">
+<button aria-pressed="true"><b style="--l:#ffbd68;--r:#51b8ff"></b>日食</button>
+<button aria-pressed="false"><b style="--l:#fb658e;--r:#59fbd7"></b>珊瑚</button>
+<button aria-pressed="false"><b style="--l:#b6f35c;--r:#b071ff"></b>極光</button>
+</div>
+<div class="params">
+<label>ねじれ <output></output><input id="TWIST" type="range" min="-3.2" max="3.2" step=".01" value="1.65"></label>
+<label>うねり <output></output><input id="TURBULENCE" type="range" min="0" max="1.35" step=".01" value="1"></label>
+<label>発光 <output></output><input id="GLOW" type="range" min=".18" max="1.65" step=".01" value=".98"></label>
+<label>色相 <output></output><input id="HUE" type="range" min="-3.14" max="3.14" step=".01" value="0"></label>
+<label>流れる速さ <output></output><input id="SPEED" type="range" min="0" max="1.6" step=".01" value=".56"></label>
+</div>
+<div class="action"><button id="show">コードを見る</button><button id="copy">GLSLをコピー</button></div>
+</aside></div>
+<footer><span>原作　<a href="https://www.shadertoy.com/view/sfffzl">261223 C (渦潮) [313] / メタグルスル</a>　·　<a href="https://x.com/XorDev/status/2135570031555514519">XorDev</a></span><span>改変版　<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></span></footer>
+</main>
+<dialog><div class="row"><span>Shadertoy の Image 欄に貼り付けて再生</span><button class="plain" id="close">閉じる</button></div>
+<textarea readonly spellcheck="false" aria-label="GLSL"></textarea><div class="row"><span class="muted">現在の設定を反映済み</span><button id="save">.glsl を保存</button></div></dialog>
+<script id="shader" type="text/plain">__SOURCE__</script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), canvas=$('canvas'), src=$('#shader').textContent;
+const sliders=[...document.querySelectorAll('input')], presets=[...document.querySelectorAll('.palette button')];
+for (const input of sliders) {
+  const value=src.match(new RegExp('const float '+input.id+' = ([-0-9.]+);'));
+  if (value) input.value=value[1];
+}
+const settings=[sliders.map(s=>Number(s.value)),[.84,.77,.98,-.82,.35],[2.8,.96,.98,.98,.47]];
+let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,clock=0,phase=0,aim=[0,0],held=false,dirty=true,autoH=540;
+let edited=src;
+function update(){
+  edited=src;
+  for(const c of sliders) {
+    const v=Number(c.value).toFixed(2);
+    c.previousElementSibling.value=v;
+    edited=edited.replace(new RegExp('const float '+c.id+' = [^;]+;'),'const float '+c.id+' = '+v+';');
+  }
+  presets.forEach((b,i)=>b.setAttribute('aria-pressed',String(settings[i].every((v,k)=>v===Number(sliders[k].value)))));
+  $('textarea').value=edited;
+  $('#copy').textContent='GLSLをコピー';
+  $('#play').textContent=paused?'再生':'一時停止';
+  dirty=true;
+}
+function restart(){phase=clock=0;dirty=true}
+function preset(i){sliders.forEach((s,k)=>s.value=settings[i][k]);restart();update()}
+presets.forEach((b,i)=>b.onclick=()=>preset(i));
+sliders.forEach(s=>s.oninput=update);
+$('#restart').onclick=restart;
+$('#reset').onclick=()=>preset(0);
+$('#play').onclick=()=>{paused=!paused;update()};
+$('#size').onchange=()=>{autoH=540;dirty=true};
+$('#full').onclick=()=>$('#view').requestFullscreen().catch(()=>{$('.error').textContent='このブラウザでは全画面が使えません。'});
+$('#show').onclick=()=>$('dialog').showModal();
+$('#close').onclick=()=>$('dialog').close();
+$('#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(edited);$('#copy').textContent='コピーしました'}
+  catch{$('dialog').showModal();$('textarea').select()}
+};
+$('#save').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([edited],{type:'text/plain;charset=utf-8'}));
+  a.download='umbral-tide.glsl';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+function look(e){
+  if(!held)return;
+  const b=canvas.getBoundingClientRect();
+  aim=[(e.clientX-b.left)/b.width,1-(e.clientY-b.top)/b.height].map(v=>Math.max(0,Math.min(1,v)));
+  dirty=true;
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);held=true;look(e)};
+canvas.onpointermove=look;
+canvas.onlostpointercapture=()=>{held=false;dirty=true};
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!$('dialog').open&&!e.target.matches('button,select,input,textarea')){e.preventDefault();$('#play').click()}
+});
+window.addEventListener('resize',()=>dirty=true);
+update();
+try{
+  const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
+  if(!gl)throw Error('WebGL 2 対応のブラウザで開いてください。');
+  const program=gl.createProgram();
+  function shader(type,code){
+    const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\n'+code);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(program,s);
+  }
+  shader(gl.VERTEX_SHADER,'void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}');
+  const body=src.replace(/const float (TWIST|TURBULENCE|GLOW|HUE|SPEED) = [^;]+;/g,'uniform float $1;').replace('iTime*SPEED','iTime');
+  shader(gl.FRAGMENT_SHADER,'precision highp float;uniform float iTime;uniform vec3 iResolution;uniform vec4 iMouse;out vec4 pixel;\n'+body+'\nvoid main(){mainImage(pixel,gl_FragCoord.xy);}');
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const loc=name=>gl.getUniformLocation(program,name);
+  const res=loc('iResolution'),time=loc('iTime'),mouse=loc('iMouse'),controls=sliders.map(c=>loc(c.id));
+  let last=0,start=0,count=0;
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt=last?Math.min(.1,(now-last)*.001):0;last=now;
+    if(paused&&!dirty){start=0;return}
+    if(!paused){clock+=dt;phase+=dt*Number($('#SPEED').value)}
+    if(!start){start=now;count=0}
+    const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight);
+    const h=Number($('#size').value)||autoH,w=Math.min(3840,Math.max(1,Math.round(h*ratio)));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
+    gl.uniform3f(res,w,h,1);gl.uniform1f(time,phase);
+    gl.uniform4f(mouse,aim[0]*w,aim[1]*h,held?1:0,0);
+    controls.forEach((u,i)=>{if(u!==null)gl.uniform1f(u,Number(sliders[i].value))});
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    $('#time').textContent=clock.toFixed(1)+' s';dirty=false;count++;
+    if(now-start>1250||paused){
+      const fps=Math.round(count*1000/Math.max(1,now-start));
+      $('#info').textContent=w+' × '+h+(paused?'　Ⅱ':'　·　'+fps+' FPS');
+      if(!paused && !Number($('#size').value))autoH=Math.min(900,Math.max(270,autoH+(fps>54?90:fps<30?-90:0)));
+      start=now;count=0;
+    }
+  }
+  requestAnimationFrame(frame);
+}catch(err){$('.error').textContent=err.message}
+</script>
+</html>

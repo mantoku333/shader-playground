@@ -1,0 +1,11 @@
+{
+  "name": "shader-playground",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "dev": "node playground.mjs",
+    "build": "node playground.mjs --build",
+    "test": "npm run build && node test.mjs"
+  }
+}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Last Train — 夜の車窓</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0c18;color:#e8e7f9;font:15px system-ui,sans-serif}main{margin:3vh auto;padding:0 18px;max-width:1000px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{margin-bottom:14px}strong{font:700 22px monospace;letter-spacing:2px}small,summary{color:#b7bbd4}canvas{width:100%;image-rendering:pixelated;touch-action:none;cursor:crosshair;display:block;outline:1px solid #383953}section{display:grid;grid-template-columns:repeat(3,1fr);gap:25px;margin:22px 0}label{display:grid;grid-template-columns:auto 1fr;gap:8px}output{justify-self:end;color:#ffcf99;font:15px monospace}input{grid-column:1/-1;accent-color:#faca9d;width:100%;margin:0}button{background:#181c33;color:#eceaff;border:1px solid #454664;border-radius:6px;font:inherit;padding:8px 13px;cursor:pointer}button:hover{border-color:#fff}#copy{background:#ffdaa8;color:#231832;border:none}summary{cursor:pointer;margin:18px 0}textarea{width:100%;height:42vh;background:#121529;color:#e1defe;padding:12px;white-space:pre;font:14px/1.5 monospace;border:1px solid #333756}#error{white-space:pre-wrap;color:#ffbc94}@media(max-width:600px){section{grid-template-columns:1fr;gap:14px}small{display:block}}
+</style>
+<main>
+<header><div><strong>LAST TRAIN</strong>　<small>夜の車窓　/　GLSL</small></div><button id="play">一時停止</button></header>
+<canvas width="320" height="180" aria-label="電車の窓から見た夜の街と水面"></canvas>
+<div id="error"></div>
+<section>
+<label>視差 <output></output><input id="PARALLAX" type="range" min="0" max="1.6" step=".01" value="1"></label>
+<label>夜の深さ <output></output><input id="NIGHT" type="range" min="0" max="1" step=".01" value=".22"></label>
+<label>窓の明かり <output></output><input id="LIGHTS" type="range" min="0" max="1" step=".01" value=".48"></label>
+</section>
+<footer><small>画面をドラッグ　↔ 視差　↕ 夜の深さ</small><div><button id="reset">初期値に戻す</button> <button id="copy">GLSLをコピー</button></div></footer>
+<details><summary>Shadertoy 用コードを表示</summary><textarea spellcheck="false" aria-label="GLSL" readonly></textarea></details>
+</main>
+<script type="text/plain" id="source">__SOURCE__</script>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),src=$('#source').textContent, controls=[...document.querySelectorAll('input')];
+for(const input of controls){
+ const value=src.match(new RegExp('const float '+input.id+' = ([0-9.]+);'));
+ if(value) input.defaultValue=input.value=value[1];
+}
+let t=0,last=performance.now(),running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+function refresh(){
+ let code=src;
+ for (const c of controls) {
+   const v=Number(c.value).toFixed(2);
+   c.previousElementSibling.value=v;
+   code=code.replace(new RegExp('const float '+c.id+' = [0-9.]+;'),'const float '+c.id+' = '+v+';');
+ }
+ $('textarea').value=code;
+ $('#play').textContent=running?'一時停止':'再生';
+ $('#copy').textContent='GLSLをコピー';
+}
+controls.forEach(c=>c.oninput=refresh);
+$('#play').onclick=()=>{running=!running;refresh()};
+$('#reset').onclick=()=>{controls.forEach(c=>c.value=c.defaultValue);t=0;refresh()};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('textarea').value);$('#copy').textContent='コピーしました'}catch{$('details').open=true;$('textarea').select();$('#copy').textContent='選択したコードをコピー'}};
+function drag(e){
+ if(!canvas.hasPointerCapture(e.pointerId))return;
+ let b=canvas.getBoundingClientRect();
+ controls[0].value=(e.clientX-b.left)/b.width*1.6;
+ controls[1].value=1-(e.clientY-b.top)/b.height;
+ refresh();
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag(e)};
+canvas.onpointermove=drag;
+refresh();
+try{
+const gl=canvas.getContext('webgl2',{antialias:false,alpha:false});
+if(!gl)throw Error('WebGL 2 を有効にしたブラウザで開いてください。');
+const p=gl.createProgram();
+function shader(type,code){
+ let sh=gl.createShader(type);gl.shaderSource(sh,'#version 300 es\n'+code);gl.compileShader(sh);
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));
+ gl.attachShader(p,sh);
+}
+shader(gl.VERTEX_SHADER,'void main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}');
+const body=src.replace(/const float (PARALLAX|NIGHT|LIGHTS) = [0-9.]+;/g,'uniform float $1;');
+shader(gl.FRAGMENT_SHADER,'precision highp float;uniform float iTime;const vec3 iResolution=vec3(320.,180.,1.);const vec4 iMouse=vec4(0.);out vec4 pixel;\n'+body+'\nvoid main(){mainImage(pixel,gl_FragCoord.xy);}');
+gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+gl.useProgram(p);
+let loc=controls.map(c=>gl.getUniformLocation(p,c.id)),clock=gl.getUniformLocation(p,'iTime');
+function frame(now){
+ if(running)t+=Math.min(.1,(now-last)*.001);last=now;
+ gl.uniform1f(clock,t);
+ controls.forEach((c,i)=>gl.uniform1f(loc[i],+c.value));
+ gl.drawArrays(gl.TRIANGLES,0,3);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}catch(e){$('#error').textContent=e.message}
+</script></html>
